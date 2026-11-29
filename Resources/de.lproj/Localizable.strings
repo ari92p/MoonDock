@@ -1,7 +1,7 @@
 /* German translation. Keys are the English source strings in Sources/MoonDock.swift. */
 
 /* Menu */
-"Open Moonlight" = "Moonlight öffnen";
+"Open Moonlight" = "Moonlight starten";
 "Show Stream" = "Stream anzeigen";
 "End Stream" = "Stream beenden";
 "Mac Resolution" = "Mac-Auflösung";
