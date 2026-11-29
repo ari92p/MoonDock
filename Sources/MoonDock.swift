@@ -432,6 +432,32 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         endStreamMenuItem = endStream
         menu.addItem(endStream)
         menu.addItem(.separator())
+        let profiles = NSMenuItem(title: L("Stream Profile"), action: nil, keyEquivalent: "")
+        let profilesMenu = NSMenu(title: L("Stream Profile"))
+        profilesMenu.autoenablesItems = false
+        for profile in streamProfiles {
+            let option = NSMenuItem(title: profile.title, action: #selector(selectProfile(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = profile.key
+            option.toolTip = profile.tooltip + "\n" + L("Moonlight restarts to apply the profile; a running stream is disconnected.")
+            profilesMenu.addItem(option)
+        }
+        profilesMenu.addItem(.separator())
+        let saveItem = NSMenuItem(title: L("Save Current Moonlight Settings As"), action: nil, keyEquivalent: "")
+        let saveMenu = NSMenu(title: saveItem.title)
+        saveMenu.autoenablesItems = false
+        for profile in streamProfiles {
+            let option = NSMenuItem(title: profile.title, action: #selector(saveProfile(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = profile.key
+            saveMenu.addItem(option)
+        }
+        saveItem.submenu = saveMenu
+        profilesMenu.addItem(saveItem)
+        profiles.submenu = profilesMenu
+        profileMenu = profilesMenu
+        menu.addItem(profiles)
+        refreshProfileMenu()
         let resolutions = NSMenuItem(title: L("Mac Resolution"), action: nil, keyEquivalent: "")
         let choicesMenu = NSMenu(title: L("Mac Resolution"))
         choicesMenu.autoenablesItems = false
@@ -460,32 +486,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         resolutionMenu = choicesMenu
         menu.addItem(resolutions)
         refreshResolutionMenu()
-        let profiles = NSMenuItem(title: L("Stream Profile"), action: nil, keyEquivalent: "")
-        let profilesMenu = NSMenu(title: L("Stream Profile"))
-        profilesMenu.autoenablesItems = false
-        for profile in streamProfiles {
-            let option = NSMenuItem(title: profile.title, action: #selector(selectProfile(_:)), keyEquivalent: "")
-            option.target = self
-            option.representedObject = profile.key
-            option.toolTip = profile.tooltip + "\n" + L("Moonlight restarts to apply the profile; a running stream is disconnected.")
-            profilesMenu.addItem(option)
-        }
-        profilesMenu.addItem(.separator())
-        let saveItem = NSMenuItem(title: L("Save Current Moonlight Settings As"), action: nil, keyEquivalent: "")
-        let saveMenu = NSMenu(title: saveItem.title)
-        saveMenu.autoenablesItems = false
-        for profile in streamProfiles {
-            let option = NSMenuItem(title: profile.title, action: #selector(saveProfile(_:)), keyEquivalent: "")
-            option.target = self
-            option.representedObject = profile.key
-            saveMenu.addItem(option)
-        }
-        saveItem.submenu = saveMenu
-        profilesMenu.addItem(saveItem)
-        profiles.submenu = profilesMenu
-        profileMenu = profilesMenu
-        menu.addItem(profiles)
-        refreshProfileMenu()
         menu.addItem(.separator())
         let login = NSMenuItem(title: L("Launch at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
         login.target = self
