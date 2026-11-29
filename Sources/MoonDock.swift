@@ -528,16 +528,14 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let tick = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(tick, forMode: .common)
         timer = tick
-        launching = !attachedToRunningMoonlight
-        if attachedToRunningMoonlight {
-            refreshStreamingState()
-            return
-        }
-        // Start Moonlight after the launcher menu is ready; keep the current display mode.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self = self, !self.finishing else { return }
-            if let index = CommandLine.arguments.firstIndex(of: "--desktop"), index + 1 < CommandLine.arguments.count {
-                let host = CommandLine.arguments[index + 1]
+        // Starting MoonDock never opens Moonlight by itself. Only an explicit
+        // `--desktop <host>` launch starts a stream; otherwise use the menu.
+        guard !attachedToRunningMoonlight else { refreshStreamingState(); return }
+        if let index = CommandLine.arguments.firstIndex(of: "--desktop"), index + 1 < CommandLine.arguments.count {
+            launching = true
+            let host = CommandLine.arguments[index + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let self = self, !self.finishing else { return }
                 let process = Process()
                 process.executableURL = moonlightExecutableURL()
                 process.arguments = ["stream", host, "Desktop"]
@@ -547,21 +545,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 catch {
                     self.launching = false
                     self.message(L("Moonlight could not be opened"), error.localizedDescription)
-
-                }
-                return
-            }
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = true
-            NSWorkspace.shared.openApplication(at: moonlightAppURL(),
-                configuration: config) { [weak self] app, error in
-                DispatchQueue.main.async {
-                    guard let self = self else { return }
-                    self.launching = false
-                    if let error = error {
-                        self.message(L("Moonlight could not be opened"), error.localizedDescription)
-
-                    }
                 }
             }
         }
