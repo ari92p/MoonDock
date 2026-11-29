@@ -29,3 +29,12 @@
 "macOS rejected the display change." = "macOS rejected the display change.";
 "macOS will restore the temporary resolution when MoonDock quits." = "macOS will restore the temporary resolution when MoonDock quits.";
 "⌥⌘Tab could not be registered (code %d). You can still use the MoonDock menu." = "⌥⌘Tab could not be registered (code %d). You can still use the MoonDock menu.";
+
+/* Profiles */
+"Stream Profile" = "Stream Profile";
+"Gaming – 4K, 120 Hz" = "Gaming – 4K, 120 Hz";
+"Screen – Window, Wi-Fi" = "Screen – Window, Wi-Fi";
+"4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network." = "4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network.";
+"1440p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi." = "1440p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi.";
+"Moonlight restarts to apply the profile; a running stream is disconnected." = "Moonlight restarts to apply the profile; a running stream is disconnected.";
+"Save Current Moonlight Settings As" = "Save Current Moonlight Settings As";

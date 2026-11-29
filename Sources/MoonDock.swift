@@ -11,6 +11,68 @@ let resolutionNotification = Notification.Name("de.mlemors.Moonlight4K.resolutio
 let endStreamNotification = Notification.Name("de.mlemors.Moonlight4K.endStream")
 let mainWindowNotification = Notification.Name("de.mlemors.Moonlight4K.mainWindow")
 let permissionNotification = Notification.Name("de.mlemors.Moonlight4K.requestShortcutPermission")
+let profileNotification = Notification.Name("de.mlemors.Moonlight4K.profile")
+
+/// A named set of Moonlight stream settings that can be switched with one click.
+struct StreamProfile {
+    let key: String
+    let title: String
+    let tooltip: String
+    let defaults: [String: Any]
+}
+
+/// Moonlight preference keys a profile controls. Everything else (hosts, pairing, input) is never touched.
+let profileKeys = ["width", "height", "fps", "bitrate", "unlockbitrate", "autoadjustbitrate", "yuv444", "hdr",
+                   "videocfg", "videodec", "vsync", "framepacing", "windowmode"]
+
+let streamProfiles: [StreamProfile] = [
+    // The tuned LAN settings: 4K, 120 fps, 350 Mbit/s, 4:4:4, borderless fullscreen, lowest latency.
+    StreamProfile(key: "gaming", title: L("Gaming – 4K, 120 Hz"),
+        tooltip: L("4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network."),
+        defaults: ["width": 3840, "height": 2160, "fps": 120, "bitrate": 350000, "unlockbitrate": true,
+                   "autoadjustbitrate": true, "yuv444": true, "hdr": false, "videocfg": 2, "videodec": 0,
+                   "vsync": false, "framepacing": false, "windowmode": 1]),
+    // Remote-desktop use: a window, modest bandwidth, steady frames; fine over Wi-Fi.
+    StreamProfile(key: "screen", title: L("Screen – Window, Wi-Fi"),
+        tooltip: L("1440p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi."),
+        defaults: ["width": 2560, "height": 1440, "fps": 60, "bitrate": 40000, "unlockbitrate": true,
+                   "autoadjustbitrate": true, "yuv444": false, "hdr": false, "videocfg": 2, "videodec": 0,
+                   "vsync": true, "framepacing": false, "windowmode": 2]),
+]
+
+func profileSettings(_ profile: StreamProfile) -> [String: Any] {
+    // Settings saved from the menu replace the built-in defaults.
+    if let saved = UserDefaults.standard.dictionary(forKey: "profile.\(profile.key)"),
+       profileKeys.allSatisfy({ saved[$0] != nil }) { return saved }
+    return profile.defaults
+}
+
+func currentMoonlightSettings() -> [String: Any] {
+    var result: [String: Any] = [:]
+    for key in profileKeys {
+        if let value = CFPreferencesCopyAppValue(key as CFString, moonlightID as CFString) { result[key] = value }
+    }
+    return result
+}
+
+func settingsMatch(_ a: [String: Any], _ b: [String: Any]) -> Bool {
+    profileKeys.allSatisfy { key in
+        guard let x = a[key] as? NSNumber, let y = b[key] as? NSNumber else { return false }
+        return x.intValue == y.intValue
+    }
+}
+
+/// Writes the profile into Moonlight's preferences. Moonlight must not be running,
+/// otherwise it overwrites the values again when it quits.
+func writeMoonlightSettings(_ settings: [String: Any]) {
+    for key in profileKeys {
+        guard let value = settings[key] as? NSNumber else { continue }
+        let stored: CFPropertyList = CFGetTypeID(value) == CFBooleanGetTypeID() ? value : NSNumber(value: value.intValue)
+        CFPreferencesSetValue(key as CFString, stored, moonlightID as CFString,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+    }
+    CFPreferencesAppSynchronize(moonlightID as CFString)
+}
 
 // UI text keys are the English strings; translations live in Resources/*.lproj.
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
@@ -214,6 +276,22 @@ if let index = CommandLine.arguments.firstIndex(of: "--resolution"), index + 1 <
         userInfo: nil, deliverImmediately: true)
     exit(0)
 }
+if CommandLine.arguments.contains("--list-profiles") {
+    let current = currentMoonlightSettings()
+    for profile in streamProfiles {
+        print("\(profile.key)\(settingsMatch(current, profileSettings(profile)) ? " (active)" : "")")
+    }
+    exit(0)
+}
+if let index = CommandLine.arguments.firstIndex(of: "--profile"), index + 1 < CommandLine.arguments.count {
+    let key = CommandLine.arguments[index + 1]
+    guard streamProfiles.contains(where: { $0.key == key }) else {
+        fputs("Unknown profile. Available: " + streamProfiles.map { $0.key }.joined(separator: ", ") + "\n", stderr); exit(1)
+    }
+    DistributedNotificationCenter.default().postNotificationName(profileNotification, object: key,
+        userInfo: nil, deliverImmediately: true)
+    exit(0)
+}
 if CommandLine.arguments.contains("--stop") {
     DistributedNotificationCenter.default().postNotificationName(stopNotification, object: nil,
         userInfo: nil, deliverImmediately: true)
@@ -283,6 +361,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var alertVisible = false
     var attachedToRunningMoonlight = false
     var loginItem: NSMenuItem?
+    var pendingProfileKey: String?
+    var profileMenu: NSMenu?
 
     func message(_ title: String, _ text: String) {
         // The timer runs in the common modes, so a second error must not stack another alert.
@@ -380,6 +460,32 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         resolutionMenu = choicesMenu
         menu.addItem(resolutions)
         refreshResolutionMenu()
+        let profiles = NSMenuItem(title: L("Stream Profile"), action: nil, keyEquivalent: "")
+        let profilesMenu = NSMenu(title: L("Stream Profile"))
+        profilesMenu.autoenablesItems = false
+        for profile in streamProfiles {
+            let option = NSMenuItem(title: profile.title, action: #selector(selectProfile(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = profile.key
+            option.toolTip = profile.tooltip + "\n" + L("Moonlight restarts to apply the profile; a running stream is disconnected.")
+            profilesMenu.addItem(option)
+        }
+        profilesMenu.addItem(.separator())
+        let saveItem = NSMenuItem(title: L("Save Current Moonlight Settings As"), action: nil, keyEquivalent: "")
+        let saveMenu = NSMenu(title: saveItem.title)
+        saveMenu.autoenablesItems = false
+        for profile in streamProfiles {
+            let option = NSMenuItem(title: profile.title, action: #selector(saveProfile(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = profile.key
+            saveMenu.addItem(option)
+        }
+        saveItem.submenu = saveMenu
+        profilesMenu.addItem(saveItem)
+        profiles.submenu = profilesMenu
+        profileMenu = profilesMenu
+        menu.addItem(profiles)
+        refreshProfileMenu()
         menu.addItem(.separator())
         let login = NSMenuItem(title: L("Launch at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
         login.target = self
@@ -405,6 +511,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: mainWindowNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(requestResolution(_:)),
             name: resolutionNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(requestProfile(_:)),
+            name: profileNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(endCurrentStream),
             name: endStreamNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(moonlightTerminated(_:)),
@@ -558,6 +666,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         refreshResolutionMenu()
+        refreshProfileMenu()
         refreshWorkflowMenu()
         refreshLoginItem()
         // lsof and the log read happen in the background; the menu updates when they finish.
@@ -581,6 +690,58 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             option.state = sameMode(current, choice.mode) ? .on : .off
             option.isEnabled = !returningToMain && !stopping && !finishing
         }
+    }
+
+    func refreshProfileMenu() {
+        guard let menu = profileMenu else { return }
+        // While Moonlight runs, its own unsaved changes are not on disk yet; the check mark is a best guess.
+        let current = currentMoonlightSettings()
+        let idle = !returningToMain && !stopping && !finishing
+        for option in menu.items {
+            guard let key = option.representedObject as? String,
+                  let profile = streamProfiles.first(where: { $0.key == key }) else { continue }
+            option.state = settingsMatch(current, profileSettings(profile)) ? .on : .off
+            option.isEnabled = idle
+        }
+    }
+
+    @objc func selectProfile(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        beginProfileChange(key)
+    }
+
+    @objc func requestProfile(_ notification: Notification) {
+        guard let key = notification.object as? String else { return }
+        beginProfileChange(key)
+    }
+
+    func beginProfileChange(_ key: String) {
+        guard !finishing, !stopping, !returningToMain,
+              let profile = streamProfiles.first(where: { $0.key == key }) else { return }
+        if settingsMatch(currentMoonlightSettings(), profileSettings(profile)) {
+            // Already active: just bring Moonlight up.
+            showMainWindow(); return
+        }
+        pendingProfileKey = key
+        prepareMainWindow(streaming: false)
+        refreshProfileMenu()
+    }
+
+    /// Stores Moonlight's current settings as the given profile (for example after tuning them in Moonlight).
+    @objc func saveProfile(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        let current = currentMoonlightSettings()
+        guard profileKeys.allSatisfy({ current[$0] != nil }) else { return }
+        UserDefaults.standard.set(current, forKey: "profile.\(key)")
+        refreshProfileMenu()
+    }
+
+    /// Writes a pending profile once Moonlight is closed; runs right before Moonlight reopens.
+    func applyPendingProfile() {
+        guard let key = pendingProfileKey, runningMoonlight().isEmpty,
+              let profile = streamProfiles.first(where: { $0.key == key }) else { return }
+        pendingProfileKey = nil
+        writeMoonlightSettings(profileSettings(profile))
     }
 
     func refreshLoginItem() {
@@ -696,7 +857,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if pendingResolutionKey != nil { applyPendingResolution() } else { openMainWindow() }
             return
         }
-        if pendingResolutionKey == nil && !streaming {
+        if pendingResolutionKey == nil && pendingProfileKey == nil && !streaming {
             // Reuse an already open main window, including a hidden or covered app.
             apps.forEach { _ = $0.unhide(); $0.activate(options: [.activateAllWindows]) }
             openMainWindow()
@@ -714,6 +875,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func openMainWindow() {
         guard returningToMain, !mainWindowOpening, !finishing, !stopping else { return }
         mainWindowOpening = true
+        applyPendingProfile()
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         // A fresh normal launch shows Moonlight's settings-capable main window,
@@ -760,6 +922,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         stopping = true
         returningToMain = false
         pendingResolutionKey = nil
+        pendingProfileKey = nil
         let apps = runningMoonlight()
         if apps.isEmpty { if !mainWindowOpening { finish() }; return }
         apps.forEach { _ = $0.terminate() }
