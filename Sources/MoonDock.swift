@@ -27,18 +27,26 @@ let profileKeys = ["width", "height", "fps", "bitrate", "unlockbitrate", "autoad
 
 let streamProfiles: [StreamProfile] = [
     // The tuned LAN settings: 4K, 120 fps, 350 Mbit/s, 4:4:4, borderless fullscreen, lowest latency.
-    StreamProfile(key: "gaming", title: L("Gaming – 4K, 120 Hz"),
+    StreamProfile(key: "gaming", title: L("Gaming"),
         tooltip: L("4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network."),
         defaults: ["width": 3840, "height": 2160, "fps": 120, "bitrate": 350000, "unlockbitrate": true,
                    "autoadjustbitrate": true, "yuv444": true, "hdr": false, "videocfg": 2, "videodec": 0,
                    "vsync": false, "framepacing": false, "windowmode": 1]),
     // Remote-desktop use: a window, modest bandwidth, steady frames; fine over Wi-Fi.
-    StreamProfile(key: "screen", title: L("Screen – Window, Wi-Fi"),
+    StreamProfile(key: "screen", title: L("Screen"),
         tooltip: L("1440p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi."),
         defaults: ["width": 2560, "height": 1440, "fps": 60, "bitrate": 40000, "unlockbitrate": true,
                    "autoadjustbitrate": true, "yuv444": false, "hdr": false, "videocfg": 2, "videodec": 0,
                    "vsync": true, "framepacing": false, "windowmode": 2]),
 ]
+
+/// Menu title: the profile name plus its resolution and frame rate, for example "Gaming – 4K, 120 fps".
+func profileMenuTitle(_ profile: StreamProfile) -> String {
+    let settings = profileSettings(profile)
+    let height = (settings["height"] as? NSNumber)?.intValue ?? 0
+    let fps = (settings["fps"] as? NSNumber)?.intValue ?? 0
+    return "\(profile.title) – \(height == 2160 ? "4K" : "\(height)p"), \(fps) fps"
+}
 
 func profileSettings(_ profile: StreamProfile) -> [String: Any] {
     // Settings saved from the menu replace the built-in defaults.
@@ -363,6 +371,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var loginItem: NSMenuItem?
     var pendingProfileKey: String?
     var profileMenu: NSMenu?
+    var saveProfileMenu: NSMenu?
 
     func message(_ title: String, _ text: String) {
         // The timer runs in the common modes, so a second error must not stack another alert.
@@ -436,7 +445,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let profilesMenu = NSMenu(title: L("Stream Profile"))
         profilesMenu.autoenablesItems = false
         for profile in streamProfiles {
-            let option = NSMenuItem(title: profile.title, action: #selector(selectProfile(_:)), keyEquivalent: "")
+            let option = NSMenuItem(title: profileMenuTitle(profile), action: #selector(selectProfile(_:)), keyEquivalent: "")
             option.target = self
             option.representedObject = profile.key
             option.toolTip = profile.tooltip + "\n" + L("Moonlight restarts to apply the profile; a running stream is disconnected.")
@@ -447,13 +456,14 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let saveMenu = NSMenu(title: saveItem.title)
         saveMenu.autoenablesItems = false
         for profile in streamProfiles {
-            let option = NSMenuItem(title: profile.title, action: #selector(saveProfile(_:)), keyEquivalent: "")
+            let option = NSMenuItem(title: profileMenuTitle(profile), action: #selector(saveProfile(_:)), keyEquivalent: "")
             option.target = self
             option.representedObject = profile.key
             saveMenu.addItem(option)
         }
         saveItem.submenu = saveMenu
         profilesMenu.addItem(saveItem)
+        saveProfileMenu = saveMenu
         profiles.submenu = profilesMenu
         profileMenu = profilesMenu
         menu.addItem(profiles)
@@ -683,8 +693,14 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for option in menu.items {
             guard let key = option.representedObject as? String,
                   let profile = streamProfiles.first(where: { $0.key == key }) else { continue }
+            option.title = profileMenuTitle(profile)
             option.state = settingsMatch(current, profileSettings(profile)) ? .on : .off
             option.isEnabled = idle
+        }
+        for option in saveProfileMenu?.items ?? [] {
+            if let key = option.representedObject as? String, let profile = streamProfiles.first(where: { $0.key == key }) {
+                option.title = profileMenuTitle(profile)
+            }
         }
     }
 
