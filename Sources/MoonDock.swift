@@ -34,8 +34,8 @@ let streamProfiles: [StreamProfile] = [
                    "vsync": false, "framepacing": false, "windowmode": 1]),
     // Remote-desktop use: a window, modest bandwidth, steady frames; fine over Wi-Fi.
     StreamProfile(key: "screen", title: L("Screen"),
-        tooltip: L("1080p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi."),
-        defaults: ["width": 1920, "height": 1080, "fps": 60, "bitrate": 40000, "unlockbitrate": true,
+        tooltip: L("1080p, 60 fps, 20 Mbit/s, windowed. Light enough for Wi-Fi."),
+        defaults: ["width": 1920, "height": 1080, "fps": 60, "bitrate": 20000, "unlockbitrate": true,
                    "autoadjustbitrate": true, "yuv444": false, "hdr": false, "videocfg": 2, "videodec": 0,
                    "vsync": true, "framepacing": false, "windowmode": 2]),
 ]

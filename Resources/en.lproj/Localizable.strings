@@ -35,7 +35,7 @@
 "Gaming" = "Gaming";
 "Screen" = "Screen";
 "4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network." = "4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network.";
-"1080p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi." = "1080p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi.";
+"1080p, 60 fps, 20 Mbit/s, windowed. Light enough for Wi-Fi." = "1080p, 60 fps, 20 Mbit/s, windowed. Light enough for Wi-Fi.";
 "Moonlight restarts to apply the profile; a running stream is disconnected." = "Moonlight restarts to apply the profile; a running stream is disconnected.";
 "Save Current Moonlight Settings As" = "Save Current Moonlight Settings As";
 "windowed" = "windowed";
