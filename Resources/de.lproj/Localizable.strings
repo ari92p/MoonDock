@@ -45,3 +45,4 @@
 "1440p, 60 fps, 40 Mbit/s, windowed. Light enough for Wi-Fi." = "1440p, 60 fps, 40 Mbit/s, Fenster. Genügsam genug für WLAN.";
 "Moonlight restarts to apply the profile; a running stream is disconnected." = "Moonlight startet neu, um das Profil zu übernehmen; ein laufender Stream wird getrennt.";
 "Save Current Moonlight Settings As" = "Aktuelle Moonlight-Einstellungen speichern als";
+"windowed" = "Fenster";

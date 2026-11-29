@@ -45,7 +45,8 @@ func profileMenuTitle(_ profile: StreamProfile) -> String {
     let settings = profileSettings(profile)
     let height = (settings["height"] as? NSNumber)?.intValue ?? 0
     let fps = (settings["fps"] as? NSNumber)?.intValue ?? 0
-    return "\(profile.title) – \(height == 2160 ? "4K" : "\(height)p"), \(fps) fps"
+    let windowed = (settings["windowmode"] as? NSNumber)?.intValue == 2 ? ", " + L("windowed") : ""
+    return "\(profile.title) – \(height == 2160 ? "4K" : "\(height)p"), \(fps) fps\(windowed)"
 }
 
 func profileSettings(_ profile: StreamProfile) -> [String: Any] {
