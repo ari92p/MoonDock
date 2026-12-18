@@ -15,45 +15,68 @@ let profileNotification = Notification.Name("de.mlemors.Moonlight4K.profile")
 
 /// A named set of Moonlight stream settings that can be switched with one click.
 struct StreamProfile {
-    let key: String
-    let title: String
-    let tooltip: String
-    let defaults: [String: Any]
+    let id: String
+    var name: String
+    var settings: [String: Any]
 }
 
 /// Moonlight preference keys a profile controls. Everything else (hosts, pairing, input) is never touched.
 let profileKeys = ["width", "height", "fps", "bitrate", "unlockbitrate", "autoadjustbitrate", "yuv444", "hdr",
                    "videocfg", "videodec", "vsync", "framepacing", "windowmode"]
 
-let streamProfiles: [StreamProfile] = [
-    // The tuned LAN settings: 4K, 120 fps, 350 Mbit/s, 4:4:4, borderless fullscreen, lowest latency.
-    StreamProfile(key: "gaming", title: L("Gaming"),
-        tooltip: L("4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen. For the cabled home network."),
-        defaults: ["width": 3840, "height": 2160, "fps": 120, "bitrate": 350000, "unlockbitrate": true,
-                   "autoadjustbitrate": true, "yuv444": true, "hdr": false, "videocfg": 2, "videodec": 0,
-                   "vsync": false, "framepacing": false, "windowmode": 1]),
-    // Remote-desktop use: a window, modest bandwidth, steady frames; fine over Wi-Fi.
-    StreamProfile(key: "screen", title: L("Screen"),
-        tooltip: L("1080p, 60 fps, 20 Mbit/s, windowed. Light enough for Wi-Fi."),
-        defaults: ["width": 1920, "height": 1080, "fps": 60, "bitrate": 20000, "unlockbitrate": true,
-                   "autoadjustbitrate": true, "yuv444": false, "hdr": false, "videocfg": 2, "videodec": 0,
-                   "vsync": true, "framepacing": false, "windowmode": 2]),
-]
+/// The two profiles a fresh install starts with.
+func builtInProfiles() -> [StreamProfile] {
+    [
+        // The tuned LAN settings: 4K, 120 fps, 350 Mbit/s, 4:4:4, borderless fullscreen, lowest latency.
+        StreamProfile(id: "gaming", name: L("Gaming"),
+            settings: ["width": 3840, "height": 2160, "fps": 120, "bitrate": 350000, "unlockbitrate": true,
+                       "autoadjustbitrate": true, "yuv444": true, "hdr": false, "videocfg": 2, "videodec": 0,
+                       "vsync": false, "framepacing": false, "windowmode": 1]),
+        // Remote-desktop use: a window, modest bandwidth, steady frames; fine over Wi-Fi.
+        StreamProfile(id: "screen", name: L("Screen"),
+            settings: ["width": 1920, "height": 1080, "fps": 60, "bitrate": 20000, "unlockbitrate": true,
+                       "autoadjustbitrate": true, "yuv444": false, "hdr": false, "videocfg": 2, "videodec": 0,
+                       "vsync": true, "framepacing": false, "windowmode": 2]),
+    ]
+}
+
+/// All profiles, in menu order. They live in MoonDock's own preferences.
+func loadProfiles() -> [StreamProfile] {
+    if let stored = UserDefaults.standard.array(forKey: "streamProfiles") as? [[String: Any]] {
+        let loaded = stored.compactMap { entry -> StreamProfile? in
+            guard let id = entry["id"] as? String, let name = entry["name"] as? String,
+                  let settings = entry["settings"] as? [String: Any],
+                  profileKeys.allSatisfy({ settings[$0] != nil }) else { return nil }
+            return StreamProfile(id: id, name: name, settings: settings)
+        }
+        if !loaded.isEmpty { return loaded }
+    }
+    // First start (or an unreadable list): the two built-ins, keeping settings saved by the earlier two-profile version.
+    return builtInProfiles().map { profile in
+        var profile = profile
+        if let saved = UserDefaults.standard.dictionary(forKey: "profile.\(profile.id)"),
+           profileKeys.allSatisfy({ saved[$0] != nil }) { profile.settings = saved }
+        return profile
+    }
+}
+
+func storeProfiles(_ profiles: [StreamProfile]) {
+    UserDefaults.standard.set(profiles.map { ["id": $0.id, "name": $0.name, "settings": $0.settings] as [String: Any] },
+        forKey: "streamProfiles")
+}
+
+/// Finds a profile by id or by name (case-insensitive), for the command line.
+func findProfile(_ query: String, in profiles: [StreamProfile]) -> StreamProfile? {
+    profiles.first(where: { $0.id == query })
+        ?? profiles.first(where: { $0.name.compare(query, options: .caseInsensitive) == .orderedSame })
+}
 
 /// Menu title: the profile name plus its resolution and frame rate, for example "Gaming – 4K, 120 fps".
 func profileMenuTitle(_ profile: StreamProfile) -> String {
-    let settings = profileSettings(profile)
-    let height = (settings["height"] as? NSNumber)?.intValue ?? 0
-    let fps = (settings["fps"] as? NSNumber)?.intValue ?? 0
-    let windowed = (settings["windowmode"] as? NSNumber)?.intValue == 2 ? ", " + L("windowed") : ""
-    return "\(profile.title) – \(height == 2160 ? "4K" : "\(height)p"), \(fps) fps\(windowed)"
-}
-
-func profileSettings(_ profile: StreamProfile) -> [String: Any] {
-    // Settings saved from the menu replace the built-in defaults.
-    if let saved = UserDefaults.standard.dictionary(forKey: "profile.\(profile.key)"),
-       profileKeys.allSatisfy({ saved[$0] != nil }) { return saved }
-    return profile.defaults
+    let height = (profile.settings["height"] as? NSNumber)?.intValue ?? 0
+    let fps = (profile.settings["fps"] as? NSNumber)?.intValue ?? 0
+    let windowed = (profile.settings["windowmode"] as? NSNumber)?.intValue == 2 ? ", " + L("windowed") : ""
+    return "\(profile.name) – \(height == 2160 ? "4K" : "\(height)p"), \(fps) fps\(windowed)"
 }
 
 func currentMoonlightSettings() -> [String: Any] {
@@ -287,17 +310,18 @@ if let index = CommandLine.arguments.firstIndex(of: "--resolution"), index + 1 <
 }
 if CommandLine.arguments.contains("--list-profiles") {
     let current = currentMoonlightSettings()
-    for profile in streamProfiles {
-        print("\(profile.key)\(settingsMatch(current, profileSettings(profile)) ? " (active)" : "")")
+    for profile in loadProfiles() {
+        print("\(profile.name)\(settingsMatch(current, profile.settings) ? " (active)" : "")")
     }
     exit(0)
 }
 if let index = CommandLine.arguments.firstIndex(of: "--profile"), index + 1 < CommandLine.arguments.count {
-    let key = CommandLine.arguments[index + 1]
-    guard streamProfiles.contains(where: { $0.key == key }) else {
-        fputs("Unknown profile. Available: " + streamProfiles.map { $0.key }.joined(separator: ", ") + "\n", stderr); exit(1)
+    let query = CommandLine.arguments[index + 1]
+    let profiles = loadProfiles()
+    guard let profile = findProfile(query, in: profiles) else {
+        fputs("Unknown profile. Available: " + profiles.map { $0.name }.joined(separator: ", ") + "\n", stderr); exit(1)
     }
-    DistributedNotificationCenter.default().postNotificationName(profileNotification, object: key,
+    DistributedNotificationCenter.default().postNotificationName(profileNotification, object: profile.id,
         userInfo: nil, deliverImmediately: true)
     exit(0)
 }
@@ -372,7 +396,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var loginItem: NSMenuItem?
     var pendingProfileKey: String?
     var profileMenu: NSMenu?
-    var saveProfileMenu: NSMenu?
 
     func message(_ title: String, _ text: String) {
         // The timer runs in the common modes, so a second error must not stack another alert.
@@ -445,26 +468,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let profiles = NSMenuItem(title: L("Stream Profile"), action: nil, keyEquivalent: "")
         let profilesMenu = NSMenu(title: L("Stream Profile"))
         profilesMenu.autoenablesItems = false
-        for profile in streamProfiles {
-            let option = NSMenuItem(title: profileMenuTitle(profile), action: #selector(selectProfile(_:)), keyEquivalent: "")
-            option.target = self
-            option.representedObject = profile.key
-            option.toolTip = profile.tooltip + "\n" + L("Moonlight restarts to apply the profile; a running stream is disconnected.")
-            profilesMenu.addItem(option)
-        }
-        profilesMenu.addItem(.separator())
-        let saveItem = NSMenuItem(title: L("Save Current Moonlight Settings As"), action: nil, keyEquivalent: "")
-        let saveMenu = NSMenu(title: saveItem.title)
-        saveMenu.autoenablesItems = false
-        for profile in streamProfiles {
-            let option = NSMenuItem(title: profileMenuTitle(profile), action: #selector(saveProfile(_:)), keyEquivalent: "")
-            option.target = self
-            option.representedObject = profile.key
-            saveMenu.addItem(option)
-        }
-        saveItem.submenu = saveMenu
-        profilesMenu.addItem(saveItem)
-        saveProfileMenu = saveMenu
         profiles.submenu = profilesMenu
         profileMenu = profilesMenu
         menu.addItem(profiles)
@@ -686,62 +689,154 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Rebuilds the profile submenu: the profiles (active one checked), then save, rename and delete actions.
     func refreshProfileMenu() {
         guard let menu = profileMenu else { return }
-        // While Moonlight runs, its own unsaved changes are not on disk yet; the check mark is a best guess.
+        let profiles = loadProfiles()
         let current = currentMoonlightSettings()
         let idle = !returningToMain && !stopping && !finishing
-        for option in menu.items {
-            guard let key = option.representedObject as? String,
-                  let profile = streamProfiles.first(where: { $0.key == key }) else { continue }
-            option.title = profileMenuTitle(profile)
-            option.state = settingsMatch(current, profileSettings(profile)) ? .on : .off
+        menu.removeAllItems()
+        for profile in profiles {
+            let option = NSMenuItem(title: profileMenuTitle(profile), action: #selector(selectProfile(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = profile.id
+            option.state = settingsMatch(current, profile.settings) ? .on : .off
             option.isEnabled = idle
+            option.toolTip = L("Moonlight restarts to apply the profile; a running stream is disconnected.")
+            menu.addItem(option)
         }
-        for option in saveProfileMenu?.items ?? [] {
-            if let key = option.representedObject as? String, let profile = streamProfiles.first(where: { $0.key == key }) {
-                option.title = profileMenuTitle(profile)
+        menu.addItem(.separator())
+        func submenu(_ title: String, action: Selector, enabled: Bool = true, extra: (NSMenu) -> Void = { _ in }) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let sub = NSMenu(title: title)
+            sub.autoenablesItems = false
+            for profile in profiles {
+                let option = NSMenuItem(title: profile.name, action: action, keyEquivalent: "")
+                option.target = self
+                option.representedObject = profile.id
+                sub.addItem(option)
             }
+            extra(sub)
+            item.submenu = sub
+            item.isEnabled = enabled
+            menu.addItem(item)
         }
+        submenu(L("Save Current Moonlight Settings As"), action: #selector(saveProfile(_:))) { sub in
+            sub.addItem(.separator())
+            let new = NSMenuItem(title: L("New Profile…"), action: #selector(newProfile), keyEquivalent: "")
+            new.target = self
+            sub.addItem(new)
+        }
+        submenu(L("Rename Profile"), action: #selector(renameProfile(_:)))
+        submenu(L("Delete Profile"), action: #selector(deleteProfile(_:)), enabled: profiles.count > 1)
     }
 
     @objc func selectProfile(_ sender: NSMenuItem) {
-        guard let key = sender.representedObject as? String else { return }
-        beginProfileChange(key)
+        guard let id = sender.representedObject as? String else { return }
+        beginProfileChange(id)
     }
 
     @objc func requestProfile(_ notification: Notification) {
-        guard let key = notification.object as? String else { return }
-        beginProfileChange(key)
+        guard let id = notification.object as? String else { return }
+        beginProfileChange(id)
     }
 
-    func beginProfileChange(_ key: String) {
+    func beginProfileChange(_ id: String) {
         guard !finishing, !stopping, !returningToMain,
-              let profile = streamProfiles.first(where: { $0.key == key }) else { return }
-        if settingsMatch(currentMoonlightSettings(), profileSettings(profile)) {
+              let profile = loadProfiles().first(where: { $0.id == id }) else { return }
+        if settingsMatch(currentMoonlightSettings(), profile.settings) {
             // Already active: just bring Moonlight up.
             showMainWindow(); return
         }
-        pendingProfileKey = key
+        pendingProfileKey = id
         prepareMainWindow(streaming: false)
         refreshProfileMenu()
     }
 
-    /// Stores Moonlight's current settings as the given profile (for example after tuning them in Moonlight).
-    @objc func saveProfile(_ sender: NSMenuItem) {
-        guard let key = sender.representedObject as? String else { return }
+    /// Asks for a profile name in a small dialog; nil when cancelled or empty.
+    func askProfileName(title: String, initial: String) -> String? {
+        guard !alertVisible else { return nil }
+        alertVisible = true
+        defer { alertVisible = false }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = L("Enter a name for this profile.")
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: L("Cancel"))
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = initial
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
+    /// Current Moonlight settings, or nil (with a hint) when Moonlight has none yet.
+    func currentSettingsOrWarn() -> [String: Any]? {
         let current = currentMoonlightSettings()
-        guard profileKeys.allSatisfy({ current[$0] != nil }) else { return }
-        UserDefaults.standard.set(current, forKey: "profile.\(key)")
+        guard profileKeys.allSatisfy({ current[$0] != nil }) else {
+            message(L("Stream Profile"), L("Moonlight has no stream settings yet. Start Moonlight once, then try again."))
+            return nil
+        }
+        return current
+    }
+
+    /// Stores Moonlight's current settings in an existing profile (for example after tuning them in Moonlight).
+    @objc func saveProfile(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let current = currentSettingsOrWarn() else { return }
+        var profiles = loadProfiles()
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[index].settings = current
+        storeProfiles(profiles)
+        refreshProfileMenu()
+    }
+
+    @objc func newProfile() {
+        guard let current = currentSettingsOrWarn(),
+              let name = askProfileName(title: L("New Profile…"), initial: "") else { return }
+        var profiles = loadProfiles()
+        profiles.append(StreamProfile(id: UUID().uuidString, name: name, settings: current))
+        storeProfiles(profiles)
+        refreshProfileMenu()
+    }
+
+    @objc func renameProfile(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        var profiles = loadProfiles()
+        guard let index = profiles.firstIndex(where: { $0.id == id }),
+              let name = askProfileName(title: L("Rename Profile"), initial: profiles[index].name) else { return }
+        profiles[index].name = name
+        storeProfiles(profiles)
+        refreshProfileMenu()
+    }
+
+    @objc func deleteProfile(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, !alertVisible else { return }
+        var profiles = loadProfiles()
+        guard profiles.count > 1, let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        alertVisible = true
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L("Delete this profile?")
+        alert.informativeText = profiles[index].name
+        alert.addButton(withTitle: L("Delete"))
+        alert.addButton(withTitle: L("Cancel"))
+        let confirmed = alert.runModal() == .alertFirstButtonReturn
+        alertVisible = false
+        guard confirmed else { return }
+        profiles.remove(at: index)
+        storeProfiles(profiles)
         refreshProfileMenu()
     }
 
     /// Writes a pending profile once Moonlight is closed; runs right before Moonlight reopens.
     func applyPendingProfile() {
-        guard let key = pendingProfileKey, runningMoonlight().isEmpty,
-              let profile = streamProfiles.first(where: { $0.key == key }) else { return }
+        guard let id = pendingProfileKey, runningMoonlight().isEmpty,
+              let profile = loadProfiles().first(where: { $0.id == id }) else { return }
         pendingProfileKey = nil
-        writeMoonlightSettings(profileSettings(profile))
+        writeMoonlightSettings(profile.settings)
     }
 
     func refreshLoginItem() {
