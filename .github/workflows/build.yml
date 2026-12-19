@@ -14,5 +14,9 @@ jobs:
           fetch-depth: 0
       - name: Check localization keys
         run: ./scripts/check-strings.sh
+      - name: Check release scripts
+        run: |
+          zsh -n scripts/create-signing-identity.sh
+          zsh -n scripts/update-cask.sh
       - name: Build (ad-hoc signed)
         run: ./scripts/build.sh

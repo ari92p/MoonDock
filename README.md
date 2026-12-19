@@ -48,6 +48,24 @@ echo "YOUR_IDENTITY_HASH_OR_NAME" > signing-identity.local
 
 `build.sh` reads `signing-identity.local` (ignored by Git), or the `CODE_SIGN_IDENTITY` environment variable, which takes precedence. After the first install with a new identity, grant the permission once more; later updates keep it.
 
+### Releases and Homebrew
+
+Releases are built and signed by the `Release` workflow with the `MoonDock Signing` certificate. Create it once on your Mac; the script also writes a password-protected `.p12` for GitHub, which must stay private and outside the repository:
+
+```sh
+scripts/create-signing-identity.sh ~/MoonDock-signing
+```
+
+The workflow needs these repository secrets: `SIGNING_CERTIFICATE_P12` (the base64-encoded `.p12`), `SIGNING_CERTIFICATE_PASSWORD`, and optionally `HOMEBREW_TAP_TOKEN` (a fine-grained token with write access to `ari92p/homebrew-tap`). Always sign releases with the same certificate; a new one makes everybody grant the Accessibility permission again.
+
+To publish: raise `CFBundleShortVersionString` in `Resources/Info.plist`, commit, then tag and push the tag (`git tag v1.17.0 && git push origin v1.17.0`). The workflow builds the signed ZIP, publishes the GitHub release and creates or updates `Casks/moondock.rb` in the tap from `packaging/moondock.rb`. Afterwards:
+
+```sh
+brew install --cask ari92p/tap/moondock
+```
+
+The app is signed with the project's own certificate but not notarized, so the cask removes the download quarantine. Moonlight is installed as a dependency.
+
 To start a desktop stream directly instead of the main window:
 
 ```sh
