@@ -864,12 +864,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        let moonlight = moonlightAppURL()
-        let moonlightVersion = Bundle(url: moonlight)?.infoDictionary?["CFBundleShortVersionString"] as? String
-        let running = !runningMoonlight().isEmpty
-        let mode = display.flatMap { CGDisplayCopyDisplayMode($0) }.map {
-            "\($0.width) × \($0.height) (\($0.pixelWidth) × \($0.pixelHeight)), \(Int($0.refreshRate.rounded())) Hz"
-        }
         let login: String
         switch SMAppService.mainApp.status {
         case .enabled: login = L("enabled")
@@ -881,14 +875,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             atPath: NSHomeDirectory() + "/Library/LaunchAgents/de.mlemors.MoonlightMouseBridge.plist")
         var lines = [
             "MoonDock \(version) (\(build))",
-            "Moonlight: \(moonlightVersion.map { "\($0), \(moonlight.path)" } ?? L("not found"))",
-            "\(L("Moonlight running:")) \(yesNo(running))",
-            "\(L("Stream active:")) \(yesNo(running && streamingCached))",
             "\(L("Accessibility allowed:")) \(yesNo(AXIsProcessTrusted()))",
             "\(L("Keyboard filter set up:")) \(yesNo(shortcutTap != nil))",
             "\(L("Keyboard filter active (only while Moonlight is in front):")) \(yesNo(shortcutTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false))",
             "\(L("Shortcut ⌥⌘Tab registered:")) \(hotKey == 0 ? L("yes") : "\(L("no")) (\(hotKey))")",
-            "\(L("Display mode:")) \(mode ?? L("unknown"))",
             "\(L("Launch at login:")) \(login)",
             "\(L("Mouse helper installed:")) \(yesNo(mouseHelper))"
         ]
@@ -899,11 +889,6 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showAbout() {
-        // The stream state comes from lsof, so the panel opens once it is current.
-        queryStreaming { [weak self] _ in self?.presentAboutPanel() }
-    }
-
-    func presentAboutPanel() {
         NSApp.activate(ignoringOtherApps: true)
         let report = diagnosticsReport()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: report, attributes: [

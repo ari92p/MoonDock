@@ -52,15 +52,10 @@
 "enabled" = "enabled";
 "disabled" = "disabled";
 "requires approval" = "requires approval";
-"not found" = "not found";
-"unknown" = "unknown";
-"Moonlight running:" = "Moonlight running:";
-"Stream active:" = "Stream active:";
 "Accessibility allowed:" = "Accessibility allowed:";
 "Keyboard filter set up:" = "Keyboard filter set up:";
 "Keyboard filter active (only while Moonlight is in front):" = "Keyboard filter active (only while Moonlight is in front):";
 "Shortcut ⌥⌘Tab registered:" = "Shortcut ⌥⌘Tab registered:";
-"Display mode:" = "Display mode:";
 "Launch at login:" = "Launch at login:";
 "Mouse helper installed:" = "Mouse helper installed:";
 "Last resolution error:" = "Last resolution error:";
