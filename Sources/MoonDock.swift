@@ -619,8 +619,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let userData = userData else { return Unmanaged.passUnretained(event) }
                 let owner = Unmanaged<Launcher>.fromOpaque(userData).takeUnretainedValue()
                 if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                    if let tap = owner.shortcutTap {
-                        CGEvent.tapEnable(tap: tap, enable: owner.moonlightFocused || owner.swallowTabUp)
+                    // Only ever re-enable here: disabling raises tapDisabledByUserInput again,
+                    // which would call this branch in an endless loop.
+                    if let tap = owner.shortcutTap, owner.moonlightFocused || owner.swallowTabUp {
+                        CGEvent.tapEnable(tap: tap, enable: true)
                     }
                     return Unmanaged.passUnretained(event)
                 }
