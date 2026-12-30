@@ -52,3 +52,22 @@
 "Delete" = "Löschen";
 "Delete this profile?" = "Dieses Profil löschen?";
 "Moonlight has no stream settings yet. Start Moonlight once, then try again." = "Moonlight hat noch keine Stream-Einstellungen. Starte Moonlight einmal und versuche es dann erneut.";
+
+/* About panel diagnostics */
+"yes" = "ja";
+"no" = "nein";
+"enabled" = "aktiviert";
+"disabled" = "deaktiviert";
+"requires approval" = "Freigabe fehlt";
+"not found" = "nicht gefunden";
+"unknown" = "unbekannt";
+"Moonlight running:" = "Moonlight läuft:";
+"Stream active:" = "Stream aktiv:";
+"Accessibility allowed:" = "Bedienungshilfen erlaubt:";
+"Keyboard filter set up:" = "Tastaturfilter eingerichtet:";
+"Keyboard filter active (only while Moonlight is in front):" = "Tastaturfilter aktiv (nur bei Moonlight im Vordergrund):";
+"Shortcut ⌥⌘Tab registered:" = "Kurzbefehl ⌥⌘Tab registriert:";
+"Display mode:" = "Anzeigemodus:";
+"Launch at login:" = "Start beim Anmelden:";
+"Mouse helper installed:" = "Maus-Helfer installiert:";
+"Last resolution error:" = "Letzter Auflösungsfehler:";

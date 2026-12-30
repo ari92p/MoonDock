@@ -859,9 +859,69 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshLoginItem()
     }
 
+    func diagnosticsReport() -> String {
+        func yesNo(_ value: Bool) -> String { value ? L("yes") : L("no") }
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        let moonlight = moonlightAppURL()
+        let moonlightVersion = Bundle(url: moonlight)?.infoDictionary?["CFBundleShortVersionString"] as? String
+        let running = !runningMoonlight().isEmpty
+        let mode = display.flatMap { CGDisplayCopyDisplayMode($0) }.map {
+            "\($0.width) × \($0.height) (\($0.pixelWidth) × \($0.pixelHeight)), \(Int($0.refreshRate.rounded())) Hz"
+        }
+        let login: String
+        switch SMAppService.mainApp.status {
+        case .enabled: login = L("enabled")
+        case .requiresApproval: login = L("requires approval")
+        default: login = L("disabled")
+        }
+        let hotKey = UserDefaults.standard.integer(forKey: "returnHotKeyStatus")
+        let mouseHelper = FileManager.default.fileExists(
+            atPath: NSHomeDirectory() + "/Library/LaunchAgents/de.mlemors.MoonlightMouseBridge.plist")
+        var lines = [
+            "MoonDock \(version) (\(build))",
+            "Moonlight: \(moonlightVersion.map { "\($0), \(moonlight.path)" } ?? L("not found"))",
+            "\(L("Moonlight running:")) \(yesNo(running))",
+            "\(L("Stream active:")) \(yesNo(running && streamingCached))",
+            "\(L("Accessibility allowed:")) \(yesNo(AXIsProcessTrusted()))",
+            "\(L("Keyboard filter set up:")) \(yesNo(shortcutTap != nil))",
+            "\(L("Keyboard filter active (only while Moonlight is in front):")) \(yesNo(shortcutTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false))",
+            "\(L("Shortcut ⌥⌘Tab registered:")) \(hotKey == 0 ? L("yes") : "\(L("no")) (\(hotKey))")",
+            "\(L("Display mode:")) \(mode ?? L("unknown"))",
+            "\(L("Launch at login:")) \(login)",
+            "\(L("Mouse helper installed:")) \(yesNo(mouseHelper))"
+        ]
+        if let error = UserDefaults.standard.string(forKey: "lastResolutionError") {
+            lines.append("\(L("Last resolution error:")) \(error)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     @objc func showAbout() {
+        // The stream state comes from lsof, so the panel opens once it is current.
+        queryStreaming { [weak self] _ in self?.presentAboutPanel() }
+    }
+
+    func presentAboutPanel() {
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(nil)
+        let report = diagnosticsReport()
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: report, attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular),
+            .foregroundColor: NSColor.labelColor
+        ])])
+        // The standard panel builds its views late; make the report copyable afterwards.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            var views = NSApp.windows.compactMap { $0.contentView }
+            while let view = views.popLast() {
+                if let text = view as? NSTextView, text.string == report {
+                    text.isEditable = false
+                    text.isSelectable = true
+                    return
+                }
+                views.append(contentsOf: view.subviews)
+            }
+        }
     }
 
     @objc func selectResolution(_ sender: NSMenuItem) {
