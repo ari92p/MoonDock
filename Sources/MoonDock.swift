@@ -577,6 +577,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let host = CommandLine.arguments[index + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self = self, !self.finishing else { return }
+                guard !self.stopping else { self.launching = false; return }
                 let process = Process()
                 process.executableURL = moonlightExecutableURL()
                 process.arguments = ["stream", host, "Desktop"]
@@ -783,7 +784,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func beginProfileChange(_ id: String) {
-        guard !finishing, !stopping, !returningToMain,
+        guard !finishing, !stopping, !returningToMain, !launching,
               let profile = loadProfiles().first(where: { $0.id == id }) else { return }
         if settingsMatch(currentMoonlightSettings(), profile.settings) {
             // Already active: just bring Moonlight up.
@@ -959,7 +960,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func beginResolutionChange(_ key: String) {
-        guard !finishing, !stopping, !returningToMain, let display = display,
+        guard !finishing, !stopping, !returningToMain, !launching, let display = display,
               let choice = resolutionChoices(for: display).first(where: { $0.key == key }),
               let current = CGDisplayCopyDisplayMode(display) else { return }
         if sameMode(current, choice.mode) { refreshResolutionMenu(); return }
@@ -1007,7 +1008,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showMainWindow() {
-        guard !finishing, !stopping, !returningToMain else { return }
+        guard !finishing, !stopping, !returningToMain, !launching else { return }
         guard !runningMoonlight().isEmpty else { prepareMainWindow(streaming: false); return }
         queryStreaming { [weak self] streaming in
             guard let self = self, !self.finishing, !self.stopping, !self.returningToMain else { return }
@@ -1062,8 +1063,16 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let mode = mode { config.arguments += ["--display-mode", windowModes[mode]] }
         NSWorkspace.shared.openApplication(at: moonlightAppURL(), configuration: config) { [weak self] app, error in
             DispatchQueue.main.async {
-                self?.launching = false
-                if self?.stopping == true { _ = app?.terminate() }
+                if self?.stopping == true {
+                    self?.launching = false
+                    _ = app?.terminate()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                        if app?.isTerminated == false { _ = app?.forceTerminate() }
+                    }
+                    return
+                }
+                // The stream needs a moment to connect; a second click must not restart it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + (error == nil ? 5 : 0)) { self?.launching = false }
                 if let error = error { self?.message(L("Moonlight could not be opened"), error.localizedDescription) }
             }
         }
@@ -1158,7 +1167,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pendingResolutionKey = nil
         pendingProfileKey = nil
         let apps = runningMoonlight()
-        if apps.isEmpty { if !mainWindowOpening { finish() }; return }
+        if apps.isEmpty { if !mainWindowOpening && !launching { finish() }; return }
         apps.forEach { _ = $0.terminate() }
         // Qt may refuse a normal quit while a stream owns the keyboard. The user
         // explicitly selected full termination. Only the same Moonlight PIDs are targeted.
