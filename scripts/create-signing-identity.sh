@@ -4,8 +4,8 @@
 # login keychain. macOS ties the Accessibility approval to this certificate, so
 # builds signed with it keep the approval across updates.
 #
-# The script also writes a password-protected .p12 file for the GitHub release
-# workflow. Keep that file private and outside the repository.
+# The script also writes a password-protected .p12 file as a backup of the
+# identity. Keep that file private and outside the repository.
 
 set -euo pipefail
 
@@ -48,7 +48,4 @@ chmod 600 "$OUT_DIR/MoonDock-signing.password"
 /usr/bin/security import "$p12" -P "$password" -T /usr/bin/codesign
 
 echo "Imported \"$NAME\" into the login keychain."
-echo
-echo "For signed GitHub releases, add these repository secrets:"
-echo "  SIGNING_CERTIFICATE_P12:      base64 -i \"$p12\" | pbcopy"
-echo "  SIGNING_CERTIFICATE_PASSWORD: pbcopy < \"$OUT_DIR/MoonDock-signing.password\""
+echo "Backup: $p12 (password in the .password file next to it)."
