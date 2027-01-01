@@ -793,13 +793,32 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func beginProfileChange(_ id: String) {
         guard !finishing, !stopping, !returningToMain, !launching,
               let profile = loadProfiles().first(where: { $0.id == id }) else { return }
-        if settingsMatch(currentMoonlightSettings(), profile.settings) {
-            // Already active: just bring Moonlight up.
-            showMainWindow(); return
-        }
+        if settingsMatch(currentMoonlightSettings(), profile.settings) { refreshProfileMenu(); return }
         pendingProfileKey = id
-        prepareMainWindow(streaming: false)
+        launching = true
+        // Moonlight has to quit before its settings are written. Its window is not
+        // reopened; a running stream is started again with the new profile.
+        queryStreaming { [weak self] streaming in
+            guard let self = self else { return }
+            let apps = runningMoonlight()
+            apps.forEach { _ = $0.terminate() }
+            self.finishProfileChange(restart: streaming, after: apps, deadline: Date().addingTimeInterval(5))
+        }
+    }
+
+    func finishProfileChange(restart: Bool, after apps: [NSRunningApplication], deadline: Date) {
+        guard !stopping, !finishing else { launching = false; return }
+        if apps.contains(where: { !$0.isTerminated }) {
+            if Date() >= deadline { apps.forEach { _ = $0.forceTerminate() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                self?.finishProfileChange(restart: restart, after: apps, deadline: deadline)
+            }
+            return
+        }
+        applyPendingProfile()
+        launching = false
         refreshProfileMenu()
+        if restart { startOrShowStream() }
     }
 
     /// Asks for a profile name in a small dialog; nil when cancelled or empty.
