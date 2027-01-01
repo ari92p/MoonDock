@@ -115,20 +115,6 @@ func currentWindowMode() -> Int? {
     return value.map { $0.intValue }.flatMap { windowModes.indices.contains($0) ? $0 : nil }
 }
 
-/// `moonlight stream` waits for the host to report a change. A host on the LAN is
-/// online before Moonlight starts listening, so it would give up after 30 seconds.
-/// Asking for a name Moonlight has not stored makes it look the host up again.
-/// For that, the stored manual address is set back to the local one before each start.
-func streamHostAlias(_ host: String) -> String {
-    let id = moonlightID as CFString
-    guard let local = CFPreferencesCopyAppValue("hosts.1.localaddress" as CFString, id) as? String,
-          !local.isEmpty else { return host }
-    CFPreferencesSetValue("hosts.1.manualaddress" as CFString, local as CFString, id,
-        kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-    CFPreferencesAppSynchronize(id)
-    return "\(host).local"
-}
-
 // UI text keys are the English strings; translations live in Resources/*.lproj.
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 
@@ -1073,7 +1059,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
-        config.arguments = ["stream", streamHostAlias(host), "Desktop"]
+        config.arguments = ["stream", host, "Desktop"]
         if let mode = mode { config.arguments += ["--display-mode", windowModes[mode]] }
         NSWorkspace.shared.openApplication(at: moonlightAppURL(), configuration: config) { [weak self] app, error in
             DispatchQueue.main.async {
