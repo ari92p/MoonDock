@@ -9,6 +9,7 @@ The interface is available in English and German and follows the macOS system la
 ## Features
 
 - **Start Stream / Show Stream**. Starts the desktop of the first paired host directly, without Moonlight's main window. During a stream it raises the stream. Hold Option for **Open Moonlight** (pairing and settings).
+  If `/Applications/Moonlight Direct.app` exists (a Moonlight build that also accepts a host that is already online), it is used to start the stream.
 - **End Stream**. Enabled only while a stream is running. It closes the local stream.
 - **Mac Resolution**. Lists the 120-Hz modes (or the highest rate the display offers at 4K) of the main display: 2560 × 1440 HiDPI, native 3840 × 2160, and several 16:9 HiDPI scales. The current mode is checked. Moonlight is closed before the mode changes and reopened afterwards.
 - **Window Mode**. Borderless or windowed for the next stream. Switching the stream profile sets its own mode again.

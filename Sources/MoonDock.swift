@@ -150,6 +150,13 @@ func moonlightAppURL() -> URL {
         ?? URL(fileURLWithPath: "/Applications/Moonlight.app")
 }
 
+/// Moonlight's `stream` command gives up on a host that is already online. A build
+/// with that fixed, installed next to Moonlight, is used for starting streams.
+func moonlightStreamAppURL() -> URL {
+    let patched = URL(fileURLWithPath: "/Applications/Moonlight Direct.app")
+    return FileManager.default.fileExists(atPath: patched.path) ? patched : moonlightAppURL()
+}
+
 func moonlightExecutableURL() -> URL {
     let app = moonlightAppURL()
     return Bundle(url: app)?.executableURL ?? app.appendingPathComponent("Contents/MacOS/Moonlight")
@@ -1061,7 +1068,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         config.activates = true
         config.arguments = ["stream", host, "Desktop"]
         if let mode = mode { config.arguments += ["--display-mode", windowModes[mode]] }
-        NSWorkspace.shared.openApplication(at: moonlightAppURL(), configuration: config) { [weak self] app, error in
+        NSWorkspace.shared.openApplication(at: moonlightStreamAppURL(), configuration: config) { [weak self] app, error in
             DispatchQueue.main.async {
                 if self?.stopping == true {
                     self?.launching = false
