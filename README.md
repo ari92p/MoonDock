@@ -2,7 +2,7 @@
 
 A small macOS menu-bar companion for [Moonlight](https://github.com/moonlight-stream/moonlight-qt). MoonDock opens and raises the Moonlight window, can end a running stream without quitting Moonlight, and offers a menu to switch an external 4K/120-Hz display between native 4K and HiDPI modes.
 
-MoonDock does not bundle or patch Moonlight or Sunshine; it changes only the Moonlight preferences named below. No host names, credentials, or pairing data are stored in the source.
+MoonDock does not bundle, patch, or configure Moonlight or Sunshine. No host names, credentials, or pairing data are stored in the source.
 
 The interface is available in English and German and follows the macOS system language. Other languages fall back to English.
 
@@ -12,7 +12,7 @@ The interface is available in English and German and follows the macOS system la
 - **End Stream**. Enabled only while a stream is running. It closes the local stream.
 - **Mac Resolution**. Lists the 120-Hz modes (or the highest rate the display offers at 4K) of the main display: 2560 × 1440 HiDPI, native 3840 × 2160, and several 16:9 HiDPI scales. The current mode is checked. Moonlight is closed before the mode changes and reopened afterwards.
 - **Window Mode**. Borderless or windowed for the next stream. Switching the stream profile sets its own mode again.
-- **Stream Profile**. Switches Moonlight's stream settings between any number of profiles. It starts with *Gaming* (4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen) and *Screen* (1080p, 60 fps, 20 Mbit/s, windowed, light enough for Wi-Fi). Only resolution, frame rate, bitrate, color format, codec, decoder and window mode are written; profiles leave hosts and pairing untouched. Moonlight is closed, the profile written, and Moonlight reopened. "Save Current Moonlight Settings As" stores your Moonlight settings in a profile or in a new one ("New Profile…"); profiles can also be renamed and deleted. From a shell: `MoonDock --profile <name>`, `--list-profiles`.
+- **Stream Profile**. Switches Moonlight's stream settings between any number of profiles. It starts with *Gaming* (4K, 120 fps, 350 Mbit/s, 4:4:4, fullscreen) and *Screen* (1080p, 60 fps, 20 Mbit/s, windowed, light enough for Wi-Fi). Only resolution, frame rate, bitrate, color format, codec, decoder and window mode are written; hosts and pairing stay untouched. Moonlight is closed, the profile written, and Moonlight reopened. "Save Current Moonlight Settings As" stores your Moonlight settings in a profile or in a new one ("New Profile…"); profiles can also be renamed and deleted. From a shell: `MoonDock --profile <name>`, `--list-profiles`.
 - **Launch at Login** and **About MoonDock**. The first toggles starting MoonDock at login (the app should be installed in `/Applications`).
 - **Quit MoonDock**. Closes Moonlight and MoonDock and restores the display mode that was active when MoonDock started, but only if you changed it from the menu.
 - **⌥⌘Tab** hides Moonlight and returns to the previously active Mac app, even while a stream captures the keyboard.
