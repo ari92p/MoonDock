@@ -3,7 +3,7 @@
 "%@ Hz. Mac interface: %@; rendered internally: %@. The stream is disconnected before switching." = "%@ Hz. Mac interface: %@; rendered internally: %@. The stream is disconnected before switching.";
 "Close Moonlight and MoonDock and restore a Mac resolution changed in this menu." = "Close Moonlight and MoonDock and restore a Mac resolution changed in this menu.";
 "Default – 2560 × 1440 (HiDPI)" = "Default – 2560 × 1440 (HiDPI)";
-"Disconnect the stream and open the main window. MoonDock and the current Mac resolution stay as they are." = "Disconnect the stream and open the main window. MoonDock and the current Mac resolution stay as they are.";
+"Disconnect the stream. MoonDock and the current Mac resolution stay as they are." = "Disconnect the stream. MoonDock and the current Mac resolution stay as they are.";
 "End Stream" = "End Stream";
 "Mac Resolution" = "Mac Resolution";
 "MoonDock could not start" = "MoonDock could not start";
@@ -15,6 +15,7 @@
 "About MoonDock" = "About MoonDock";
 "No supported external display modes" = "No supported external display modes";
 "Open Moonlight" = "Open Moonlight";
+"Start Stream" = "Start Stream";
 "Quit MoonDock" = "Quit MoonDock";
 "Restore Display" = "Restore Display";
 "Return to Mac" = "Return to Mac";

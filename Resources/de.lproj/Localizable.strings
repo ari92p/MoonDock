@@ -2,6 +2,7 @@
 
 /* Menu */
 "Open Moonlight" = "Moonlight starten";
+"Start Stream" = "Stream starten";
 "Show Stream" = "Stream anzeigen";
 "End Stream" = "Stream beenden";
 "Mac Resolution" = "Mac-Auflösung";
@@ -14,7 +15,7 @@
 
 /* Tooltips */
 "MoonDock – a manually selected resolution is restored on quit" = "MoonDock – manuelle Auflösungswahl wird beim Beenden zurückgesetzt";
-"Disconnect the stream and open the main window. MoonDock and the current Mac resolution stay as they are." = "Stream trennen und das Hauptfenster öffnen. MoonDock und die aktuelle Mac-Auflösung bleiben erhalten.";
+"Disconnect the stream. MoonDock and the current Mac resolution stay as they are." = "Stream trennen. MoonDock und die aktuelle Mac-Auflösung bleiben erhalten.";
 "%@ Hz. Mac interface: %@; rendered internally: %@. The stream is disconnected before switching." = "%1$@ Hz. Mac-Oberfläche: %2$@; intern gerendert: %3$@. Der Stream wird vor dem Wechsel getrennt.";
 "Close Moonlight and MoonDock and restore a Mac resolution changed in this menu." = "Moonlight und MoonDock schließen und eine im Menü geänderte Mac-Auflösung zurückstellen.";
 

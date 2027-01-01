@@ -455,13 +455,20 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
-        let settings = NSMenuItem(title: L("Open Moonlight"), action: #selector(showMainWindow), keyEquivalent: "")
-        settings.target = self; menu.addItem(settings)
-        openMenuItem = settings
+        let start = NSMenuItem(title: L("Start Stream"), action: #selector(startOrShowStream), keyEquivalent: "")
+        start.target = self; menu.addItem(start)
+        openMenuItem = start
+        // Holding Option swaps in Moonlight's own window, for pairing and settings.
+        start.keyEquivalentModifierMask = []
+        let window = NSMenuItem(title: L("Open Moonlight"), action: #selector(showMainWindow), keyEquivalent: "")
+        window.target = self
+        window.keyEquivalentModifierMask = [.option]
+        window.isAlternate = true
+        menu.addItem(window)
         let endStream = NSMenuItem(title: L("End Stream"), action: #selector(endCurrentStream), keyEquivalent: "")
         endStream.target = self
         endStream.isEnabled = false
-        endStream.toolTip = L("Disconnect the stream and open the main window. MoonDock and the current Mac resolution stay as they are.")
+        endStream.toolTip = L("Disconnect the stream. MoonDock and the current Mac resolution stay as they are.")
         endStreamMenuItem = endStream
         menu.addItem(endStream)
         menu.addItem(.separator())
@@ -675,7 +682,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func refreshWorkflowMenu() {
         let streaming = streamingCached && !runningMoonlight().isEmpty
         let available = !returningToMain && !stopping && !finishing && !launching
-        openMenuItem?.title = streaming ? L("Show Stream") : L("Open Moonlight")
+        openMenuItem?.title = streaming ? L("Show Stream") : L("Start Stream")
         openMenuItem?.isEnabled = available
         endStreamMenuItem?.isEnabled = available && streaming
     }
@@ -982,11 +989,61 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Starts the paired PC's desktop directly, without Moonlight's main window.
+    @objc func startOrShowStream() {
+        guard !finishing, !stopping, !returningToMain, !launching else { return }
+        // The host comes from Moonlight's own pairing data; without one, pair first.
+        CFPreferencesAppSynchronize(moonlightID as CFString)
+        guard let host = CFPreferencesCopyAppValue("hosts.1.hostname" as CFString, moonlightID as CFString) as? String
+        else { showMainWindow(); return }
+        launching = true
+        queryStreaming { [weak self] streaming in
+            guard let self = self, !self.finishing, !self.stopping else { self?.launching = false; return }
+            if streaming, let stream = runningMoonlight().first {
+                self.launching = false
+                _ = stream.unhide()
+                stream.activate(options: [.activateAllWindows])
+                return
+            }
+            // A Moonlight that is already open ignores new arguments, so it has to quit first.
+            let apps = runningMoonlight()
+            apps.forEach { _ = $0.terminate() }
+            self.launchStream(host, after: apps, deadline: Date().addingTimeInterval(5))
+        }
+    }
+
+    func launchStream(_ host: String, after apps: [NSRunningApplication], deadline: Date) {
+        // Quitting MoonDock in the meantime cancels the start.
+        guard !stopping, !finishing else { launching = false; return }
+        if apps.contains(where: { !$0.isTerminated }) {
+            if Date() >= deadline { apps.forEach { _ = $0.forceTerminate() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                self?.launchStream(host, after: apps, deadline: deadline)
+            }
+            return
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        config.arguments = ["stream", host, "Desktop"]
+        NSWorkspace.shared.openApplication(at: moonlightAppURL(), configuration: config) { [weak self] app, error in
+            DispatchQueue.main.async {
+                self?.launching = false
+                if self?.stopping == true { _ = app?.terminate() }
+                if let error = error { self?.message(L("Moonlight could not be opened"), error.localizedDescription) }
+            }
+        }
+    }
+
     @objc func endCurrentStream() {
         guard !finishing, !stopping, !returningToMain, !runningMoonlight().isEmpty else { return }
         queryStreaming { [weak self] streaming in
             guard let self = self, streaming, !self.finishing, !self.stopping, !self.returningToMain else { return }
-            self.prepareMainWindow(streaming: true)
+            // Ends only the local client, never the remote Windows session.
+            let apps = runningMoonlight()
+            apps.forEach { _ = $0.terminate() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                for app in apps where !app.isTerminated { _ = app.forceTerminate() }
+            }
         }
     }
 
