@@ -67,3 +67,6 @@
 "Launch at login:" = "Start beim Anmelden:";
 "Mouse helper installed:" = "Maus-Helfer installiert:";
 "Last resolution error:" = "Letzter Auflösungsfehler:";
+"Window Mode" = "Fenstermodus";
+"Borderless" = "Rahmenlos";
+"Windowed" = "Fenster";

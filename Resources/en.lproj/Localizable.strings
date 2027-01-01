@@ -60,3 +60,6 @@
 "Launch at login:" = "Launch at login:";
 "Mouse helper installed:" = "Mouse helper installed:";
 "Last resolution error:" = "Last resolution error:";
+"Window Mode" = "Window Mode";
+"Borderless" = "Borderless";
+"Windowed" = "Windowed";

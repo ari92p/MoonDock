@@ -106,6 +106,15 @@ func writeMoonlightSettings(_ settings: [String: Any]) {
     CFPreferencesAppSynchronize(moonlightID as CFString)
 }
 
+/// Moonlight's window modes in the order of its `windowmode` values (0, 1, 2).
+let windowModes = ["fullscreen", "borderless", "windowed"]
+
+func currentWindowMode() -> Int? {
+    CFPreferencesAppSynchronize(moonlightID as CFString)
+    let value = CFPreferencesCopyAppValue("windowmode" as CFString, moonlightID as CFString) as? NSNumber
+    return value.map { $0.intValue }.flatMap { windowModes.indices.contains($0) ? $0 : nil }
+}
+
 // UI text keys are the English strings; translations live in Resources/*.lproj.
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 
@@ -379,6 +388,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var resolutionMenu: NSMenu?
     var openMenuItem: NSMenuItem?
     var endStreamMenuItem: NSMenuItem?
+    let windowModeMenu = NSMenu()
     var returnHotKey: EventHotKeyRef?
     var returnEventHandler: EventHandlerRef?
     var previousMacApp: NSRunningApplication?
@@ -479,6 +489,16 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         profileMenu = profilesMenu
         menu.addItem(profiles)
         refreshProfileMenu()
+        let modes = NSMenuItem(title: L("Window Mode"), action: nil, keyEquivalent: "")
+        windowModeMenu.autoenablesItems = false
+        for (title, mode) in [(L("Borderless"), 1), (L("Windowed"), 2)] {
+            let option = NSMenuItem(title: title, action: #selector(selectWindowMode(_:)), keyEquivalent: "")
+            option.target = self
+            option.tag = mode
+            windowModeMenu.addItem(option)
+        }
+        modes.submenu = windowModeMenu
+        menu.addItem(modes)
         let resolutions = NSMenuItem(title: L("Mac Resolution"), action: nil, keyEquivalent: "")
         let choicesMenu = NSMenu(title: L("Mac Resolution"))
         choicesMenu.autoenablesItems = false
@@ -670,7 +690,19 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         CGEvent.tapEnable(tap: tap, enable: moonlightFocused || swallowTabUp)
     }
 
+    func refreshWindowModeMenu() {
+        let current = currentWindowMode()
+        for option in windowModeMenu.items { option.state = option.tag == current ? .on : .off }
+    }
+
+    /// Takes effect with the next stream start.
+    @objc func selectWindowMode(_ sender: NSMenuItem) {
+        writeMoonlightSettings(["windowmode": NSNumber(value: sender.tag)])
+        refreshWindowModeMenu()
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
+        refreshWindowModeMenu()
         refreshResolutionMenu()
         refreshProfileMenu()
         refreshWorkflowMenu()
@@ -1005,26 +1037,29 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 stream.activate(options: [.activateAllWindows])
                 return
             }
+            // Read before quitting Moonlight, which may write its old value back.
+            let mode = currentWindowMode()
             // A Moonlight that is already open ignores new arguments, so it has to quit first.
             let apps = runningMoonlight()
             apps.forEach { _ = $0.terminate() }
-            self.launchStream(host, after: apps, deadline: Date().addingTimeInterval(5))
+            self.launchStream(host, mode: mode, after: apps, deadline: Date().addingTimeInterval(5))
         }
     }
 
-    func launchStream(_ host: String, after apps: [NSRunningApplication], deadline: Date) {
+    func launchStream(_ host: String, mode: Int?, after apps: [NSRunningApplication], deadline: Date) {
         // Quitting MoonDock in the meantime cancels the start.
         guard !stopping, !finishing else { launching = false; return }
         if apps.contains(where: { !$0.isTerminated }) {
             if Date() >= deadline { apps.forEach { _ = $0.forceTerminate() } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                self?.launchStream(host, after: apps, deadline: deadline)
+                self?.launchStream(host, mode: mode, after: apps, deadline: deadline)
             }
             return
         }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         config.arguments = ["stream", host, "Desktop"]
+        if let mode = mode { config.arguments += ["--display-mode", windowModes[mode]] }
         NSWorkspace.shared.openApplication(at: moonlightAppURL(), configuration: config) { [weak self] app, error in
             DispatchQueue.main.async {
                 self?.launching = false
